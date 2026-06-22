@@ -1,0 +1,768 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>HydroFlow — Smart Water Tracker</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Playfair+Display:wght@700&display=swap');
+
+        :root {
+            --primary: #0ea5e9;
+            --accent: #67e8f9;
+        }
+
+        * { margin:0; padding:0; box-sizing:border-box; }
+        body {
+            font-family: 'Inter', system-ui, sans-serif;
+            background: linear-gradient(135deg, #0f172a, #1e2937);
+            color: white;
+            min-height: 100vh;
+            padding: 16px 0;
+            overflow-x: hidden;
+        }
+
+        .container { max-width: 420px; margin: 0 auto; padding: 0 16px; }
+
+        .header {
+            display: flex; justify-content: space-between; align-items: center;
+            margin-bottom: 20px;
+        }
+        .logo { display: flex; align-items: center; gap: 12px; }
+        .logo-icon {
+            width: 52px; height: 52px;
+            background: linear-gradient(145deg, #38bdf8, #0ea5e9);
+            border-radius: 18px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 28px; box-shadow: 0 10px 25px rgba(14,165,233,0.35);
+        }
+        h1 { font-family: 'Playfair Display', sans-serif; font-size: 38px; font-weight: 700; letter-spacing: -1.5px; }
+
+        .smart-badge {
+            background: linear-gradient(90deg, #22d3ee, #a78bfa);
+            color: #0f172a; font-size: 11px; font-weight: 700;
+            padding: 3px 10px; border-radius: 9999px; display: inline-flex; align-items: center; gap: 5px;
+        }
+
+        .bottle-container { display: flex; justify-content: center; margin: 20px 0 32px; }
+        .water-bottle {
+            position: relative;
+            width: 178px; height: 318px;
+            background: linear-gradient(145deg, #e0f2fe, #bae6fd);
+            border: 16px solid #1e2937;
+            border-radius: 85px 85px 40px 40px;
+            overflow: hidden;
+            box-shadow: 0 25px 50px -12px rgba(0,0,0,0.5),
+                        inset 0 12px 25px rgba(255,255,255,0.7);
+        }
+        .water {
+            position: absolute; bottom: 0; left: 0; width: 100%;
+            background: linear-gradient(to top, #0284c8, #38bdf8, #7dd3fc);
+            transition: height 1.4s cubic-bezier(0.34,1.56,0.64,1);
+        }
+        .wave {
+            position: absolute; left: 0; width: 200%; height: 40px;
+            background: rgba(255,255,255,0.35); border-radius: 50%;
+            animation: wave 2.8s linear infinite;
+        }
+        .wave2 { animation-delay: 1.1s; opacity: 0.6; }
+
+        @keyframes wave { 0%{transform:translateX(0)} 50%{transform:translateX(-25%)} 100%{transform:translateX(0)} }
+        @keyframes bubble-rise { to { transform: translateY(-350px); opacity: 0; } }
+
+        .bubbles { position:absolute; bottom:0; left:0; width:100%; height:100%; overflow:hidden; pointer-events:none; }
+        .bubble {
+            position:absolute; background:rgba(255,255,255,0.8);
+            border-radius:50%; animation: bubble-rise linear infinite;
+        }
+
+        .percentage {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            text-align: center; z-index: 10; text-shadow: 0 4px 20px rgba(0,0,0,0.6);
+        }
+        .percentage-number { font-size: 64px; font-weight: 700; font-family: 'Playfair Display', sans-serif; }
+
+        .stats {
+            display: flex; background: rgba(30,41,59,0.9); border: 1px solid #334155;
+            border-radius: 24px; padding: 20px; margin-bottom: 32px; backdrop-filter: blur(12px);
+        }
+        .stat-item { flex: 1; text-align: center; }
+        .stat-divider { width: 1px; background: #334155; height: 52px; align-self: center; }
+        .stat-number { font-size: 36px; font-weight: 600; }
+
+        .insight {
+            background: rgba(16,185,129,0.15); border: 1px solid #4ade80;
+            border-radius: 16px; padding: 14px 18px; margin-bottom: 28px; font-size: 14.5px;
+        }
+
+        .quick-grid {
+            display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 28px;
+        }
+        .add-btn {
+            background: #1e2937; border: 2px solid #334155; border-radius: 20px;
+            padding: 14px 8px; text-align: center; transition: all 0.3s;
+            cursor: pointer;
+        }
+        .add-btn:active { transform: scale(0.92); }
+
+        .modal {
+            position: fixed; inset: 0; background: rgba(0,0,0,0.9);
+            display: none; align-items: center; justify-content: center; z-index: 1000;
+        }
+        .modal-content {
+            background: #1e2937; border-radius: 28px; width: 100%; max-width: 380px; padding: 28px;
+        }
+        .modal-content label {
+            display: block; color: #94a3b8; font-size: 13.5px; font-weight: 500;
+            margin: 16px 0 6px;
+        }
+        .modal-content input, .modal-content select {
+            width: 100%; background: #0f172a; border: 2px solid #475569; border-radius: 16px;
+            padding: 14px; color: white;
+        }
+
+        .toast {
+            position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%) translateY(100px);
+            background: #10b981; color: white; padding: 16px 24px; border-radius: 9999px;
+            display: none; align-items: center; gap: 14px; z-index: 2000;
+            box-shadow: 0 20px 40px rgba(16,185,129,0.3); transition: all 0.6s ease;
+        }
+
+        .switch {
+            position: relative; display: inline-block; width: 52px; height: 30px; flex-shrink: 0;
+        }
+        .switch input { opacity: 0; width: 0; height: 0; }
+        .slider {
+            position: absolute; cursor: pointer; inset: 0;
+            background: #334155; border-radius: 9999px; transition: 0.3s;
+        }
+        .slider::before {
+            content: ""; position: absolute; height: 24px; width: 24px;
+            left: 3px; bottom: 3px; background: white; border-radius: 50%; transition: 0.3s;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+        }
+        .switch input:checked + .slider { background: linear-gradient(90deg, #f59e0b, #fb923c); }
+        .switch input:checked + .slider::before { transform: translateX(22px); }
+
+        .history-context {
+            color: #67e8f9; font-size: 12px; font-weight: 600;
+            text-transform: uppercase; letter-spacing: 0.4px;
+        }
+
+        input, select, button {
+            font-size: 16px; /* Prevents zoom on iOS */
+        }
+
+        #weeklyChart {
+            display: block;
+            width: 100% !important;
+            height: 100% !important;
+            box-sizing: border-box;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <div class="logo">
+                <div class="logo-icon">💧</div>
+                <div>
+                    <h1>HydroFlow</h1>
+                    <div class="smart-badge"><i class="fas fa-brain"></i> AI POWERED</div>
+                </div>
+            </div>
+            <div onclick="showProfile()" style="width:52px;height:52px;background:#1e2937;border-radius:18px;display:flex;align-items:center;justify-content:center;font-size:24px;cursor:pointer;">👤</div>
+        </div>
+
+        <div id="date-display" style="text-align:center;color:#94a3b8;margin-bottom:4px;"></div>
+        <div id="streak" style="text-align:center;color:#22d3ee;font-size:15px;margin-bottom:20px;"></div>
+
+        <div id="smart-insight" class="insight" style="display:none;"></div>
+
+        <div id="schedule-card" style="display:none;background:rgba(56,189,248,0.08);border:1px solid #38bdf8;border-radius:18px;padding:16px 18px;margin-bottom:28px;">
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;">
+                <span style="font-size:18px;">🧠</span>
+                <span style="font-weight:700;font-size:13.5px;letter-spacing:0.3px;color:#7dd3fc;">OPTIMAL DRINKING SCHEDULE</span>
+            </div>
+            <div id="schedule-next" style="font-size:15px;font-weight:600;margin-bottom:6px;"></div>
+            <div id="schedule-detail" style="font-size:13px;color:#94a3b8;line-height:1.5;"></div>
+            <div id="schedule-slots" style="display:flex;gap:6px;margin-top:12px;flex-wrap:wrap;"></div>
+        </div>
+
+        <div class="bottle-container">
+            <div class="water-bottle" id="bottle">
+                <div class="water" id="water-level" style="height:0%"></div>
+                <div class="wave" style="bottom:0"></div>
+                <div class="wave wave2" style="bottom:12px"></div>
+                <div class="bubbles" id="bubbles"></div>
+                <div class="percentage">
+                    <div id="percentage" class="percentage-number">0<span style="font-size:28px;">%</span></div>
+                    <div style="font-size:13px;opacity:0.9;letter-spacing:0.5px;">HYDRATED</div>
+                    <div id="percentage-oz" style="font-size:14px;opacity:0.85;margin-top:4px;font-weight:600;">0 oz</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="stats">
+            <div class="stat-item">
+                <div id="intake" class="stat-number">0</div>
+                <div style="color:#94a3b8;font-size:13.5px">intake</div>
+            </div>
+            <div class="stat-divider"></div>
+            <div class="stat-item">
+                <div id="goal-display" class="stat-number" style="color:var(--accent)">110</div>
+                <div style="color:#94a3b8;font-size:13.5px">goal</div>
+            </div>
+            <div class="stat-divider"></div>
+            <div class="stat-item">
+                <div id="remaining" class="stat-number" style="color:#fcd34d">110</div>
+                <div style="color:#94a3b8;font-size:13.5px">remaining</div>
+            </div>
+        </div>
+
+        <p style="color:#94a3b8;font-weight:500;margin-bottom:12px;">QUICK ADD</p>
+        <div class="quick-grid" style="grid-template-columns: repeat(2, 1fr);">
+            <div class="add-btn" onclick="addWater(16.9)"><div style="font-size:32px">🍼</div><div style="font-size:15px;font-weight:600;margin-top:4px;">16.9 oz</div></div>
+            <div class="add-btn" onclick="addWater(24)"><div style="font-size:32px">🧋</div><div style="font-size:15px;font-weight:600;margin-top:4px;">24 oz</div></div>
+        </div>
+
+        <div style="display:flex;gap:12px;margin-bottom:32px;">
+            <input type="number" id="custom-input" placeholder="Custom oz" step="0.1" style="flex:1;background:#0f172a;border:2px solid #475569;border-radius:20px;padding:16px;color:white;">
+            <button onclick="addCustom()" style="background:var(--primary);color:white;border:none;padding:0 32px;border-radius:20px;font-weight:600;">ADD</button>
+        </div>
+
+        <div id="hot-day-row" style="display:flex;align-items:center;justify-content:space-between;background:rgba(30,41,59,0.8);border:1px solid #334155;border-radius:16px;padding:14px 18px;margin-bottom:40px;">
+            <div style="display:flex;align-items:center;gap:12px;">
+                <span style="font-size:24px">☀️</span>
+                <div>
+                    <div style="font-weight:600;font-size:15px;">Hot Day Mode</div>
+                    <div style="color:#94a3b8;font-size:12.5px;">Raises your goal for extra heat</div>
+                </div>
+            </div>
+            <label class="switch">
+                <input type="checkbox" id="hot-day-toggle" onchange="toggleHotDay(this.checked)">
+                <span class="slider"></span>
+            </label>
+        </div>
+
+        <div style="margin:30px 0">
+            <p style="color:#94a3b8;font-weight:500;margin-bottom:10px;">THIS WEEK</p>
+            <div style="position:relative; width:100%; height:180px; background:rgba(30,41,59,0.6); border:1px solid #334155; border-radius:20px; padding:14px 10px;">
+                <canvas id="weeklyChart"></canvas>
+            </div>
+        </div>
+
+        <div>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+                <p style="color:#94a3b8;font-weight:500;">TODAY'S LOG</p>
+                <button onclick="clearDay()" style="color:#f87171;background:none;border:none;">Reset Day</button>
+            </div>
+            <div id="history-list"></div>
+        </div>
+    </div>
+
+    <!-- Profile Modal -->
+    <div class="modal" id="profile-modal">
+        <div class="modal-content">
+            <h2 style="margin-bottom:20px">Smart Goal Settings</h2>
+            <label>Weight (lbs)</label>
+            <input type="number" id="weight" value="165">
+            <label>Activity Level</label>
+            <select id="activity">
+                <option value="1.2">Sedentary</option>
+                <option value="1.55" selected>Moderate</option>
+                <option value="1.9">Very Active</option>
+            </select>
+            <button onclick="calculateGoal()" style="width:100%;padding:16px;background:var(--primary);border:none;border-radius:20px;color:white;margin-top:12px;">Recalculate Goal</button>
+            <button onclick="hideProfile()" style="width:100%;padding:16px;background:#334155;border:none;border-radius:20px;color:white;margin-top:8px;">Close</button>
+        </div>
+    </div>
+
+    <!-- Toast -->
+    <div class="toast" id="toast">
+        <span style="font-size:34px">🎉</span>
+        <div><strong>Goal Crushed!</strong><br><span id="toast-sub">Legendary work</span></div>
+    </div>
+
+    <script>
+        let currentIntake = 0;
+        let dailyGoal = 110;
+        let baseGoal = 110; // goal before any Hot Day adjustment
+        let hotDayActive = false;
+        let history = [];
+        // Fixed checkpoints for today, generated once per dailyGoal — times
+        // never shift as you drink. Only which checkpoint is "active" and
+        // how much oz is still needed for it changes.
+        let scheduleCheckpoints = [];
+        // Real per-day totals, keyed by "YYYY-MM-DD". This is the single
+        // source of truth for the weekly chart — no more fake shifting array.
+        let dailyTotals = {};
+        let userProfile = { weight: 165, activity: 1.55 };
+        let chartInstance = null;
+        let currentDateKey = new Date().toISOString().split('T')[0];
+
+        function dateKeyDaysAgo(n) {
+            const d = new Date();
+            d.setDate(d.getDate() - n);
+            return d.toISOString().split('T')[0];
+        }
+
+        // Kept so previously-logged entries (from before the Hot Day toggle
+        // replaced these as quick-add buttons) still render their tag/icon.
+        const contextMeta = {
+            workout: { icon: '🏋️', label: 'Workout' },
+            coffee:  { icon: '☕', label: 'Coffee' },
+            hot:     { icon: '☀️', label: 'Hot Day' }
+        };
+
+        function safeParseInt(str, fallback = 0) {
+            const num = parseInt(str);
+            return isNaN(num) ? fallback : num;
+        }
+
+        function safeParseFloat(str, fallback = 0) {
+            const num = parseFloat(str);
+            return isNaN(num) ? fallback : num;
+        }
+
+        function safeParseJSON(str, fallback) {
+            if (!str) return fallback;
+            try {
+                const parsed = JSON.parse(str);
+                return parsed === null || parsed === undefined ? fallback : parsed;
+            } catch (e) {
+                console.warn("Bad JSON in storage, using fallback:", e);
+                return fallback;
+            }
+        }
+
+        function loadData() {
+            // Each field is parsed independently so one corrupted key
+            // can't silently abort the rest of the load (which previously
+            // could leave currentIntake/dailyTotals out of sync).
+            userProfile = safeParseJSON(localStorage.getItem('hfProfile'), userProfile);
+            baseGoal = safeParseInt(localStorage.getItem('hfBaseGoal'), 110);
+            if (!baseGoal || baseGoal <= 0) baseGoal = 110; // guard against a stored 0/NaN goal
+            dailyTotals = safeParseJSON(localStorage.getItem('hfDailyTotals'), {});
+
+            // One-time migration from the old single-day storage format,
+            // so anyone upgrading doesn't lose today's already-logged intake.
+            const savedDate = localStorage.getItem('hfDate');
+            if (savedDate && dailyTotals[savedDate] === undefined) {
+                dailyTotals[savedDate] = safeParseFloat(localStorage.getItem('hfIntake'), 0);
+            }
+
+            if (savedDate === currentDateKey) {
+                currentIntake = safeParseFloat(localStorage.getItem('hfIntake'), 0);
+                history = safeParseJSON(localStorage.getItem('hfHistory'), []);
+                if (!Array.isArray(history)) history = [];
+                hotDayActive = localStorage.getItem('hfHotDay') === '1';
+            } else {
+                // New calendar day — today starts at zero, with its own log,
+                // and Hot Day mode resets since it's a day-by-day condition.
+                currentIntake = 0;
+                history = [];
+                hotDayActive = false;
+                localStorage.removeItem('hfCelebratedDate');
+            }
+            dailyGoal = hotDayActive ? baseGoal + 24 : baseGoal;
+            dailyTotals[currentDateKey] = currentIntake;
+        }
+
+        function saveData() {
+            try {
+                localStorage.setItem('hfIntake', currentIntake);
+                localStorage.setItem('hfHistory', JSON.stringify(history));
+                localStorage.setItem('hfDate', currentDateKey);
+                localStorage.setItem('hfBaseGoal', baseGoal);
+                localStorage.setItem('hfHotDay', hotDayActive ? '1' : '0');
+                localStorage.setItem('hfProfile', JSON.stringify(userProfile));
+                localStorage.setItem('hfDailyTotals', JSON.stringify(dailyTotals));
+            } catch(e) {}
+        }
+
+        function toggleHotDay(isOn) {
+            hotDayActive = isOn;
+            dailyGoal = hotDayActive ? baseGoal + 24 : baseGoal;
+            saveData();
+            updateBottle();
+            updateSmartInsight();
+            renderChart();
+        }
+
+        function createBubble() {
+            try {
+                const bubbles = document.getElementById('bubbles');
+                if (!bubbles) return;
+                const bubble = document.createElement('div');
+                bubble.className = 'bubble';
+                const size = Math.random() * 13 + 6;
+                bubble.style.width = `${size}px`;
+                bubble.style.height = `${size}px`;
+                bubble.style.left = `${Math.random() * 70 + 15}%`;
+                bubble.style.bottom = `-30px`;
+                bubble.style.animationDuration = `${Math.random() * 2 + 2.8}s`;
+                bubbles.appendChild(bubble);
+                setTimeout(() => bubble.remove(), 8000);
+            } catch(e) {}
+        }
+
+        function updateBottle() {
+            const percent = dailyGoal > 0 ? Math.min(Math.floor((currentIntake / dailyGoal) * 100), 100) : 0;
+            const remaining = Math.round(Math.max(0, dailyGoal - currentIntake) * 10) / 10;
+            document.getElementById('water-level').style.height = `${percent}%`;
+            document.getElementById('percentage').innerHTML = `${percent}<span style="font-size:28px;">%</span>`;
+            document.getElementById('percentage-oz').textContent = `${currentIntake} oz`;
+            document.getElementById('intake').textContent = currentIntake;
+            document.getElementById('goal-display').textContent = dailyGoal;
+            document.getElementById('remaining').textContent = remaining;
+        }
+
+        function syncTodayTotal() {
+            dailyTotals[currentDateKey] = currentIntake;
+        }
+
+        function renderHistory() {
+            const container = document.getElementById('history-list');
+            container.innerHTML = '';
+            if (history.length === 0) {
+                container.innerHTML = `<div style="text-align:center;padding:40px;color:#64748b;">No drinks logged yet</div>`;
+                return;
+            }
+            history.forEach((entry, i) => {
+                const meta = contextMeta[entry.context];
+                const icon = meta ? meta.icon : '💧';
+                const tag = meta ? `<span class="history-context">${meta.label}</span>` : '';
+                const div = document.createElement('div');
+                div.style.cssText = `display:flex;justify-content:space-between;align-items:center;background:rgba(30,41,59,0.8);border:1px solid #334155;border-radius:20px;padding:16px 20px;margin-bottom:10px;`;
+                div.innerHTML = `
+                    <div style="display:flex;align-items:center;gap:14px;">
+                        <span style="font-size:28px">${icon}</span>
+                        <div>
+                            <div style="font-weight:600">+${entry.amount} oz</div>
+                            ${tag ? `<div>${tag}</div>` : ''}
+                        </div>
+                    </div>
+                    <div style="display:flex;align-items:center;gap:10px;">
+                        <span style="color:#67e8f9;font-size:14px;font-weight:600;white-space:nowrap;">${entry.time}</span>
+                        <button onclick="removeEntry(${i});event.stopImmediatePropagation()" style="background:none;border:none;color:#f87171;font-size:28px;padding:0 8px;">×</button>
+                    </div>
+                `;
+                container.appendChild(div);
+            });
+        }
+
+        function updateStreakDisplay() {
+            const streak = calculateStreak();
+            document.getElementById('streak').innerHTML = streak > 0
+                ? `🔥 ${streak} day streak`
+                : `Log today to start a streak`;
+        }
+
+        function addWater(amount, context = '') {
+            if (amount <= 0) return;
+            currentIntake = Math.round((currentIntake + amount) * 10) / 10;
+            const time = new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+            history.unshift({amount, time, context});
+            if (history.length > 20) history.pop();
+
+            syncTodayTotal();
+            saveData();
+            updateBottle();
+            renderHistory();
+            updateSmartInsight();
+            renderChart();
+            updateStreakDisplay();
+
+            if (currentIntake >= dailyGoal && localStorage.getItem('hfCelebratedDate') !== currentDateKey) {
+                showCelebration();
+                localStorage.setItem('hfCelebratedDate', currentDateKey);
+            }
+        }
+
+        function addCustom() {
+            const input = document.getElementById('custom-input');
+            const val = safeParseFloat(input.value, 0);
+            if (val > 0) addWater(Math.round(val * 10) / 10); // keep to 1 decimal, avoids float drift
+            input.value = '';
+        }
+
+        function removeEntry(i) {
+            if (i < 0 || i >= history.length) return;
+            currentIntake = Math.max(0, Math.round((currentIntake - history[i].amount) * 10) / 10);
+            history.splice(i, 1);
+            syncTodayTotal();
+            saveData();
+            updateBottle();
+            renderHistory();
+            updateSmartInsight();
+            renderChart();
+            updateStreakDisplay();
+        }
+
+        function calculateGoal() {
+            const weight = safeParseInt(document.getElementById('weight').value, 165);
+            const activity = parseFloat(document.getElementById('activity').value) || 1.55;
+            baseGoal = Math.max(60, Math.round(weight * 0.55 * activity));
+            dailyGoal = hotDayActive ? baseGoal + 24 : baseGoal;
+            userProfile = { weight, activity };
+            saveData();
+            updateBottle();
+            hideProfile();
+            updateSmartInsight();
+        }
+
+        function updateSmartInsight() {
+            const el = document.getElementById('smart-insight');
+            const percent = dailyGoal > 0 ? currentIntake / dailyGoal : 0;
+            let msg = "💧 Start logging to get smart insights";
+
+            if (currentIntake <= 0) {
+                msg = "💧 Start logging to get smart insights";
+            } else if (percent >= 0.9) {
+                msg = "🔥 You're absolutely crushing it today!";
+            } else if (percent >= 0.6) {
+                msg = "✅ Good pace. Keep going strong.";
+            } else if (new Date().getHours() >= 16) {
+                msg = "⏰ Afternoon reminder: Time to hydrate more.";
+            }
+
+            el.textContent = msg;
+            el.style.display = 'block';
+            renderSchedule();
+        }
+
+        function formatHour(hourFloat) {
+            let h = Math.floor(hourFloat);
+            const isPM = h >= 12;
+            let display = h % 12;
+            if (display === 0) display = 12;
+            const mins = Math.round((hourFloat - h) * 60);
+            return `${display}:${mins.toString().padStart(2,'0')} ${isPM ? 'PM' : 'AM'}`;
+        }
+
+        // Builds today's fixed drinking checkpoints — generated once based
+        // on dailyGoal, not recalculated every time water is logged. Each
+        // checkpoint has a "drink by" time and a cumulative oz target.
+        // Times stay put all day; only the active checkpoint's remaining
+        // amount changes as currentIntake rises.
+        function generateCheckpoints() {
+            const WAKE_HOUR = 7;
+            const SLEEP_HOUR = 22;
+            if (dailyGoal <= 0) return [];
+
+            const hoursTotal = SLEEP_HOUR - WAKE_HOUR;
+            let slotCount = Math.round(hoursTotal / 1.5);
+            slotCount = Math.max(2, Math.min(8, slotCount));
+            const hourStep = hoursTotal / slotCount;
+            const ozPerSlot = Math.round(dailyGoal / slotCount);
+
+            const checkpoints = [];
+            let cumulative = 0;
+            for (let i = 0; i < slotCount; i++) {
+                const byHour = WAKE_HOUR + hourStep * (i + 1);
+                cumulative = i === slotCount - 1 ? dailyGoal : cumulative + ozPerSlot;
+                checkpoints.push({ byHour, byTime: formatHour(byHour), cumulativeOz: cumulative });
+            }
+            return checkpoints;
+        }
+
+        function renderSchedule() {
+            const card = document.getElementById('schedule-card');
+            const nextEl = document.getElementById('schedule-next');
+            const detailEl = document.getElementById('schedule-detail');
+            const slotsEl = document.getElementById('schedule-slots');
+
+            if (currentIntake <= 0 && dailyGoal <= 0) {
+                card.style.display = 'none';
+                return;
+            }
+
+            if (!scheduleCheckpoints.length) scheduleCheckpoints = generateCheckpoints();
+
+            card.style.display = 'block';
+            slotsEl.innerHTML = '';
+
+            if (currentIntake >= dailyGoal) {
+                nextEl.textContent = `🎉 Goal met — sip as you like the rest of today.`;
+                detailEl.textContent = `You've already hit ${dailyGoal} oz. No more checkpoints needed today.`;
+                renderCheckpointChips(null);
+                return;
+            }
+
+            const now = new Date();
+            const nowHour = now.getHours() + now.getMinutes() / 60;
+
+            // The active checkpoint is the first one whose time hasn't
+            // passed yet. Once its time passes, we move on to the next —
+            // we don't keep nagging about a missed window.
+            const active = scheduleCheckpoints.find(c => c.byHour > nowHour);
+
+            if (!active) {
+                // Past the last checkpoint for the day (after ~10pm).
+                const remaining = Math.round(Math.max(0, dailyGoal - currentIntake) * 10) / 10;
+                nextEl.textContent = `Drink ~${Math.min(remaining, 8)} oz now, then ease off.`;
+                detailEl.textContent = `It's late in the day — large amounts close to bedtime can disrupt sleep. A small final sip now covers what's reasonable before tomorrow resets.`;
+                renderCheckpointChips(null);
+                return;
+            }
+
+            const neededForActive = Math.round(Math.max(0, active.cumulativeOz - currentIntake) * 10) / 10;
+
+            if (neededForActive <= 0) {
+                nextEl.textContent = `✅ Already ahead of pace for ${active.byTime}.`;
+                detailEl.textContent = `You've covered this checkpoint already — next one locks in after ${active.byTime}.`;
+            } else {
+                nextEl.textContent = `Drink ~${neededForActive} oz before ${active.byTime}`;
+                detailEl.textContent = `That keeps you on pace for ${dailyGoal} oz today — once ${active.byTime} passes, the next checkpoint takes over.`;
+            }
+
+            renderCheckpointChips(active);
+        }
+
+        function renderCheckpointChips(active) {
+            const slotsEl = document.getElementById('schedule-slots');
+            slotsEl.innerHTML = '';
+            const now = new Date();
+            const nowHour = now.getHours() + now.getMinutes() / 60;
+
+            scheduleCheckpoints.forEach(c => {
+                const chip = document.createElement('div');
+                const isActive = active && c.byHour === active.byHour;
+                const isPast = c.byHour <= nowHour;
+                let bg = 'rgba(56,189,248,0.12)', color = '#7dd3fc';
+                if (isActive) { bg = '#38bdf8'; color = '#0f172a'; }
+                else if (isPast) { bg = 'rgba(100,116,139,0.15)'; color = '#64748b'; }
+                chip.style.cssText = `background:${bg};color:${color};font-size:12px;font-weight:600;padding:7px 11px;border-radius:9999px;`;
+                chip.textContent = `by ${c.byTime} · ${c.cumulativeOz}oz total`;
+                slotsEl.appendChild(chip);
+            });
+        }
+
+        function showCelebration() {
+            const toast = document.getElementById('toast');
+            toast.style.display = 'flex';
+            setTimeout(() => toast.style.transform = 'translateX(-50%) translateY(0)', 100);
+            for (let i = 0; i < 40; i++) setTimeout(createBubble, i * 25);
+            setTimeout(() => {
+                toast.style.transform = 'translateX(-50%) translateY(120px)';
+                setTimeout(() => toast.style.display = 'none', 800);
+            }, 4500);
+        }
+
+        function clearDay() {
+            if (confirm("Reset today's progress?")) {
+                currentIntake = 0;
+                history = [];
+                localStorage.removeItem('hfCelebratedDate');
+                syncTodayTotal();
+                saveData();
+                updateBottle();
+                renderHistory();
+                renderChart();
+                updateStreakDisplay();
+            }
+        }
+
+        function showProfile() {
+            document.getElementById('weight').value = userProfile.weight || 165;
+            document.getElementById('activity').value = userProfile.activity || 1.55;
+            document.getElementById('profile-modal').style.display = 'flex';
+        }
+
+        function hideProfile() {
+            document.getElementById('profile-modal').style.display = 'none';
+        }
+
+        function renderChart() {
+            try {
+                if (chartInstance) chartInstance.destroy();
+                const ctx = document.getElementById('weeklyChart');
+
+                // Build the real last 7 calendar days (oldest -> today) and
+                // read each day's actual logged total. Days with no entries
+                // yet (including days before the person started using the
+                // app) correctly show as 0 rather than fake seed data.
+                const dayNames = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+                const labels = [];
+                const data = [];
+                for (let i = 6; i >= 0; i--) {
+                    const key = dateKeyDaysAgo(i);
+                    const d = new Date(key + 'T00:00:00');
+                    labels.push(i === 0 ? 'Today' : dayNames[d.getDay()]);
+                    data.push(dailyTotals[key] || 0);
+                }
+
+                chartInstance = new Chart(ctx, {
+                    type: 'bar',
+                    data: {
+                        labels: labels,
+                        datasets: [{
+                            data: data,
+                            backgroundColor: '#38bdf8',
+                            borderRadius: 8,
+                            borderSkipped: false,
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        resizeDelay: 100,
+                        plugins: { legend: { display: false } },
+                        scales: {
+                            y: { beginAtZero: true, grid: { color: '#334155' }, ticks: { color: '#64748b' } },
+                            x: { grid: { color: '#334155' }, ticks: { color: '#64748b' } }
+                        }
+                    }
+                });
+            } catch(e) { console.warn("Chart failed to render"); }
+        }
+
+        function calculateStreak() {
+            // Consecutive days with at least some water logged, counting
+            // back from today. If nothing's logged yet today, that's fine —
+            // we start counting from yesterday instead, so the streak
+            // doesn't drop to 0 first thing in the morning.
+            let streak = 0;
+            let startOffset = (dailyTotals[currentDateKey] > 0) ? 0 : 1;
+            for (let i = startOffset; i < 3650; i++) {
+                const key = dateKeyDaysAgo(i);
+                if (dailyTotals[key] > 0) {
+                    streak++;
+                } else {
+                    break;
+                }
+            }
+            return streak;
+        }
+
+        function init() {
+            loadData();
+            document.getElementById('date-display').textContent = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+            updateStreakDisplay();
+            document.getElementById('hot-day-toggle').checked = hotDayActive;
+
+            updateBottle();
+            renderHistory();
+            renderChart();
+            updateSmartInsight();
+            saveData();
+
+            // Continuous gentle bubbles
+            setInterval(() => {
+                if (Math.random() > 0.45) createBubble();
+            }, 1200);
+
+            // Keyboard support — but not while the person is typing in a field.
+            document.addEventListener('keydown', e => {
+                const tag = (e.target && e.target.tagName) || '';
+                if (e.key === '+' && tag !== 'INPUT' && tag !== 'SELECT' && tag !== 'TEXTAREA') addWater(8);
+            });
+        }
+
+        window.onload = init;
+    </script>
+</body>
+</html>
